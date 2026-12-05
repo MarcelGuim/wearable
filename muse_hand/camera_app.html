@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>uHand Vision</title>
+  <style>
+    body{margin:0;background:#101827;color:#e5edf9;font:16px system-ui;display:grid;min-height:100vh;place-items:center}
+    main{width:min(980px,92vw);padding:24px 0}h1{margin-bottom:8px}p{color:#aabbd2;line-height:1.5}
+    .controls{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:20px 0}
+    label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    select,button{background:#20324b;color:#e5edf9;border:1px solid #536985;border-radius:8px;padding:10px;font:inherit}
+    button{cursor:pointer}button:disabled,select:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+    input{accent-color:#7ee2b8}output{min-width:4ch}:focus-visible{outline:2px solid #7ee2b8;outline-offset:3px}
+    .badge{color:#7ee2b8;font-size:13px;text-transform:uppercase;letter-spacing:2px}
+    .panel{background:#172338;border:1px solid #30415b;border-radius:16px;padding:20px;margin:20px 0}
+    .panel h2{margin-top:0;font-size:20px}.start{background:#186047}.stop{background:#922f3c;border-color:#e67785}
+    #status{padding:12px;background:#0d1626;border-radius:8px;line-height:1.5}
+    .fingers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:16px;font-size:13px}
+    meter{display:block;width:100%;margin-top:6px}.warning{color:#ffcb86;font-size:14px}
+    .confirmation{padding:12px;border:1px solid #d6a461;border-radius:8px;background:#302a22}
+    #copy-help{font-size:14px;color:#ffcb86}#copy-help.ready{color:#7ee2b8}
+    .manual-fingers{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+    .finger-control{background:#0d1626;border-radius:10px;padding:16px}
+    .finger-control h3{margin:0 0 12px}.finger-control input{width:100%}
+    .finger-control .controls{margin:12px 0}.finger-control p{font-size:14px;margin-bottom:0}
+    .demo-chart{display:block;width:100%;height:180px;background:#0d1626;border-radius:4px}
+    .demo-plots h3{font-size:15px;margin:18px 0 8px}
+    #demo-legend{display:flex;gap:10px 20px;flex-wrap:wrap;font-size:13px;margin:16px 0}
+    .demo-swatch{display:inline-block;width:12px;height:12px;margin-right:6px}
+    #demo-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;font-size:13px}
+    #demo-scrub{flex:1;min-width:120px}#demo-clock{min-width:9ch;font-variant-numeric:tabular-nums}
+    #demo-controls a{color:#70d9ff}
+    .session-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(230px,1fr);gap:20px;align-items:center}
+    #session-hand{display:block;width:100%;height:250px;background:#0d1626;border-radius:10px}
+    #session-values{font-size:14px}#session-values p{margin:7px 0}
+    #session-scrub{flex:1;min-width:120px}#session-clock{min-width:12ch;font-variant-numeric:tabular-nums}
+    #session-quality{padding:10px 12px;border-left:3px solid #ffcb86;background:#0d1626}
+    @media(max-width:600px){.session-layout{grid-template-columns:1fr}}
+    [hidden]{display:none!important}
+    #muse-cue{font-size:clamp(1.4rem,4vw,2.2rem);font-weight:650;color:#86e5cf;margin:.4em 0}
+    #muse-plot,#gesture-plot{width:100%;height:160px;background:#0d1626;display:block;border-radius:8px}
+    .signal-card{margin:14px 0;padding:14px;border:1px solid #344a5d;border-radius:10px;background:#101e30}
+    .signal-card h3{margin:0;font-size:16px}.signal-card p{margin:4px 0 10px}
+    .signal-lanes{display:block;width:100%;height:214px}
+    #band-trend{height:242px}.wave-seek{margin:10px 0;font-size:13px}.wave-seek input{flex:1;min-width:80px}
+    .wave-seek output{min-width:4em;text-align:right}
+    #band-rows{display:grid;gap:.8rem}
+    .band-row{display:grid;grid-template-columns:minmax(10rem,1fr) minmax(4rem,2fr) minmax(7rem,1fr);gap:.7rem;align-items:center}
+    .band-row output{font-variant-numeric:tabular-nums;text-align:right}
+    .report-jump{color:#9be8cd;font-weight:600}
+    #timed-report{margin:24px 0 8px;padding:clamp(16px,3vw,30px);border:1px solid #385466;border-radius:16px;background:linear-gradient(135deg,#192f3c,#101e30 50%);color:#edf5fc}
+    .report-top,.wave-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    #timed-report h2{font-size:clamp(22px,3vw,32px);letter-spacing:-.035em;margin:0}
+    #timed-report h3{font-size:16px;margin:0 0 12px}
+    #timed-report p{margin:.4em 0;color:#c4d1de}
+    #timed-report select{max-width:100%;font-size:13px;padding:6px;background:#102130}
+    .report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:20px 0 14px}
+    .report-kpis div,.report-card{padding:14px;border:1px solid #344a5d;border-radius:10px;background:#111f30}
+    .report-kpis span,.report-caption{font-size:12px;color:#b0c4d3}
+    .report-kpis strong{display:block;font:650 clamp(20px,3vw,29px)/1.4 system-ui;font-variant-numeric:tabular-nums}
+    .report-kpis div:first-child strong{color:#89ead0}
+    .report-grid{display:grid;grid-template-columns:1.08fr 1fr;gap:12px;margin:12px 0}
+    .quality-strip{display:flex;overflow:hidden;background:#283547;border-radius:6px;height:14px;margin:16px 0}
+    .quality-row,.power-row{display:grid;align-items:center;gap:8px;font-size:13px;margin:8px 0}
+    .quality-row{grid-template-columns:9px 1fr auto}.quality-row i{width:8px;height:8px;border-radius:2px}
+    .power-row{grid-template-columns:48px 1fr 58px}.power-row output,.quality-row output{text-align:right;font-variant-numeric:tabular-nums}
+    .power-track{position:relative;height:10px;background:#203248;border-radius:2px}
+    .power-track:after{content:'';position:absolute;left:50%;top:-3px;height:16px;border-left:1px solid #91a8b9}
+    .power-track i{position:absolute;height:100%;border-radius:2px}
+    #report-wave{display:block;width:100%;height:168px}
+    .wave-head label{font-size:13px}
+    @media(max-width:680px){.report-grid{grid-template-columns:1fr}.report-kpis{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:540px){.band-row{grid-template-columns:1fr auto}.band-row meter{grid-row:2;grid-column:1/-1}}
+  </style>
+<style>
+  .sensor-section{--aqua:#72e2cd;--rose:#fea7be;--amber:#ffc284;background:linear-gradient(120deg,#173344,#142334 52%,#211e35);border:1px solid #385368;border-radius:16px;padding:clamp(14px,3vw,26px);margin:16px 0;color:#eaf3f8}
+  .sensor-section h3,.sensor-section h4{margin:0;color:#f2f7fa}.sensor-section h3{font-size:clamp(19px,2.4vw,26px);letter-spacing:-.03em}
+  .sensor-section p{color:#c7d6e1;margin:6px 0 14px}.sensor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+  .sensor-tile{min-width:0;background:#101f30;border:1px solid #31485c;border-radius:10px;padding:12px}.sensor-tile h4{font-size:14px}.sensor-tile output{display:block;color:var(--aqua);font-size:20px;font-weight:650;margin-top:4px;font-variant-numeric:tabular-nums}
+  .sensor-tile:nth-child(2) output{color:var(--amber)}.sensor-tile:nth-child(3) output{color:var(--rose)}
+  .sensor-section canvas{display:block;width:100%;height:104px;background:transparent}.sensor-section small{color:#adbfce;display:block;line-height:1.45}
+  .sensor-maps{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0}.sensor-maps label{font-size:14px}
+</style>
+<style>
+  #performance{background:linear-gradient(125deg,#163043,#202336);border-color:#466172}
+  #performance h4{margin:12px 0 6px}#performance .passage-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+  #performance .passage-nav select{max-width:100%;font-variant-numeric:tabular-nums}
+  #performance .passage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+  #performance .passage-grid div{background:#102132;border:1px solid #344c60;border-radius:9px;padding:10px}
+  #performance .passage-grid span,#performance .passage-grid strong{display:block}
+  #performance .passage-grid strong{font-size:1.2rem;margin:4px 0;font-variant-numeric:tabular-nums}
+  #performance .band-share{display:flex;height:16px;gap:1px;border-radius:5px;overflow:hidden;background:#132338}
+  #performance .band-key{display:flex;flex-wrap:wrap;gap:5px 14px;margin:8px 0 12px;font-size:13px}
+  #performance .band-key i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+  #performance .passage-trend{display:flex;gap:2px;height:45px;align-items:flex-end;border-bottom:1px solid #687e8c}
+  #performance .passage-trend span{flex:1;min-width:0;background:#82d8c1}
+  #performance details{margin-top:12px;color:#ccdae4;font-size:13px}
+</style>
+<style>
+  main{width:min(1360px,94vw)}
+  #timed-report{background:linear-gradient(130deg,#171f33,#111c2b 65%);margin-inline:clamp(-12px,-1vw,0px)}
+  #timed-report .report-top{border-bottom:1px solid #34475e;padding-bottom:14px}
+  .report-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
+  .report-kpis>div{border-top:3px solid var(--tone,#86c1fc);background:linear-gradient(115deg,#203146,#182538)}
+  .report-kpis>div:nth-child(2){--tone:#75dfc1}.report-kpis>div:nth-child(3){--tone:#d4acff}.report-kpis>div:nth-child(4){--tone:#ffb388}.report-kpis>div:nth-child(5){--tone:#e69fbf}
+  #timed-report .report-kpis strong{color:var(--tone,#86c1fc)}
+  .eeg-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px;margin:12px 0}
+  .eeg-layout .report-card{min-width:0;background:#162335;border-color:#33465d}
+  #band-overview{display:block;width:100%;height:214px}
+  #band-legend{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:7px}
+  #band-legend span{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#d0dce8}
+  #band-legend i{width:10px;height:4px;border-radius:2px}
+  #band-columns{height:195px;display:flex;gap:8px;padding-top:12px;align-items:stretch}
+  .band-column{flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;justify-content:flex-end;gap:3px}
+  .band-column i{width:min(80%,52px);border-radius:5px 5px 0 0;flex:none}
+  .band-column strong,.band-column span{font-size:12px;font-variant-numeric:tabular-nums}
+  #phase-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #phase-strip button{padding:8px 4px;border:0;border-top:3px solid var(--phase);background:#243348;text-align:center;color:#f0f4fc}
+  #phase-strip small{display:block;color:#b4c9de;font-size:11px}
+  .channel-layout{display:flex;align-items:center;gap:26px;flex-wrap:wrap}.channel-layout dl{flex:1;min-width:170px;margin:0}
+  .channel-layout dl>div{display:grid;grid-template-columns:36px 1fr 54px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+  .channel-layout dd{margin:0;text-align:right}.channel-layout meter{width:100%}
+  .electrode-map{position:relative;width:96px;height:114px;border:2px solid #66839d;border-radius:48% 48% 43% 43%;margin:10px 12px;background:radial-gradient(ellipse at 50% 38%,#34465a,#1a293b)}
+  .electrode-map:before{content:"";position:absolute;left:42%;top:-6px;width:12px;height:12px;border-left:2px solid #66839d;border-top:2px solid #66839d;transform:rotate(45deg);background:#2d4053}
+  .electrode-map span{position:absolute;background:#24394c;border:1px solid #7798af;color:#d7f4ff;border-radius:5px;padding:1px 4px;font-size:10px}
+  .electrode-map span:nth-child(1){left:-12px;top:58%}.electrode-map span:nth-child(2){left:7%;top:14%}.electrode-map span:nth-child(3){right:7%;top:14%}.electrode-map span:nth-child(4){right:-12px;top:58%}
+  #session-insights{padding-left:18px;margin:6px 0;line-height:1.55;color:#d4e2ed}#session-insights li+li{margin-top:8px}
+  @media(max-width:800px){.eeg-layout{grid-template-columns:1fr}}
+  @media(max-width:500px){main{width:95vw}.panel{padding:12px}#timed-report{padding:12px}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#phase-strip{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body><main>
+  <div class="badge">uHand Vision control</div>
+  <h1>Muse &amp; hand control</h1>
+  <section class="panel" aria-labelledby="features-title">
+    <h2 id="features-title">Features</h2>
+    <div class="controls">
+      <label for="feature">Mode
+        <select id="feature"><option value="manual">Finger control</option><option value="session">Recorded CSV session</option><option value="bands" selected>Live Muse continuous wave</option><option value="gestures">Muse gesture control</option></select>
+      </label>
+      <button id="stop" class="stop" type="button">Stop movement</button>
+      <a id="report-jump" class="report-jump" href="#timed-report" hidden>View session report</a>
+    </div>
+    <div id="movement-confirmation" hidden>
+      <label class="confirmation"><input id="clear" type="checkbox">I confirm the wrist and fingers are clear of people and objects.</label>
+      <div class="controls">
+        <label for="movement-speed">Movement speed
+          <input id="movement-speed" type="range" min="25" max="200" step="25" value="100" aria-describedby="speed-help" disabled>
+          <output id="speed-value" for="movement-speed">1.00x</output>
+        </label>
+        <button id="speed-reset" type="button" disabled>Normal (1x)</button>
+      </div>
+      <p id="speed-help">Stop movement to adjust speed: 0.25x slow to 2x fast. Initial moves remain gentle.</p>
+    </div>
+    <div id="hand-controls" hidden>
+      <p>Show <strong>one human hand</strong> clearly, palm toward the camera. Keep the robot out of view.
+        Each detected finger controls its matching robot finger; the wrist stays unchanged.</p>
+      <div class="controls">
+        <button id="track" type="button">1. Preview tracking</button>
+        <button id="copy" class="start" type="button" aria-describedby="copy-help" disabled>2. Start copying</button>
+      </div>
+      <p id="copy-help" role="status" aria-live="polite">Start tracking, then confirm the clearance checkbox above to enable copying.</p>
+      <div class="fingers" id="fingers"></div>
+    </div>
+    <div id="manual-controls" hidden>
+      <p>Enable manual control, then use each finger's buttons or release its slider to move it.
+        0% is open; 100% is the calibrated curved endpoint, not a measured joint angle.
+        Unselected fingers and the wrist stay unchanged. No hand tracking is needed.</p>
+      <button id="manual" class="start" type="button" aria-describedby="manual-help" disabled>Enable manual control</button>
+      <p id="manual-help" role="status" aria-live="polite"></p>
+      <div class="controls">
+        <button id="open-all" type="button" disabled>Open all fingers</button>
+        <button id="curve-all" type="button" disabled>Curve all fingers</button>
+      </div>
+      <div id="manual-fingers" class="manual-fingers"></div>
+    </div>
+    <div id="muse-controls" hidden>
+      <p>Put on the powered Muse and close other apps using it. Start preview and sit still until the threshold appears.
+        Blink once and watch the counter. Nods, jaw movement and changes in contact can also register.</p>
+      <div class="controls">
+        <label>Input <select id="muse-input"><option value="ble">Pi Bluetooth · Muse headset</option><option value="usb">ESP32 USB receiver</option></select></label>
+        <button id="muse-preview" type="button">1. Connect &amp; preview Muse</button>
+        <label>Move <select id="muse-finger"><option value="1">Index</option><option value="0">Thumb</option><option value="2">Middle</option><option value="3">Ring</option><option value="4">Little</option><option value="all">All enabled fingers</option></select></label>
+        <button id="muse-arm" class="start" type="button" disabled>2. Arm pulse control</button>
+      </div>
+      <p id="muse-readings">Waiting for preview.</p>
+      <div id="muse-visual" hidden>
+        <div aria-live="polite" id="muse-cue"></div>
+        <button type="button" id="muse-test">Start on-screen gesture test</button>
+        <p id="muse-trials"></p>
+        <canvas id="muse-plot" width="900" height="160" aria-label="Two seconds of four live electrode traces"></canvas>
+        <small id="muse-scale"></small>
+      </div>
+      <p id="muse-target">After arming, each new short pulse alternates the selected fingers between two positions within their configured travel.</p>
+    </div>
+    <div id="bands-controls" hidden>
+      <button id="timed-setup" type="button">Start timed session…</button>
+      <form id="timed-form" hidden>
+        <label>Duration in minutes <input id="timed-minutes" type="number" min="1" max="120" step="1" value="10" required></label>
+        <button type="submit">Check connections and record</button>
+        <p>The timer starts after the Muse calibrates and the hand controller responds. Recording continues on the Pi through signal gaps and tab changes.</p>
+      </form>
+      <div class="controls">
+        <button id="bands-preview" type="button">Connect and show waves</button>
+        <button id="bands-arm" type="button" class="start" disabled>Start continuous finger movement</button>
+      </div>
+      <section class="sensor-section" aria-labelledby="sensor-heading">
+        <h3 id="sensor-heading">Motion &amp; pulse</h3><p>Last five seconds of head movement and optical signals</p>
+        <div class="sensor-grid" id="sensor-live-cards"></div>
+        <div class="sensor-maps">
+          <label><input type="checkbox" id="gyro-link"> Head turns rotate the wrist</label>
+          <label><input type="checkbox" id="pulse-link"> Pulse sets finger speed</label>
+        </div>
+        <small>Choose before starting movement. A turn moves the wrist to one side; settling returns it to center. From 60 to 105 BPM, finger speed rises from 65% to 100% of the wave-mode speed limit. Without a clear pulse, the usual wave speed applies.</small>
+      </section>
+      <div class="signal-card"><h3>Live electrode waves</h3>
+        <p id="live-wave-note" class="report-caption">Connect the Muse to see the last two seconds from all four electrodes.</p>
+        <canvas id="live-wave" class="signal-lanes" role="img" aria-label="Four live electrode traces in signal counts"></canvas>
+      </div>
+      <div class="signal-card"><h3>Wave bands driving the fingers</h3>
+        <p id="band-trend-note" class="report-caption">Keep still for six seconds to measure resting power.</p>
+        <canvas id="band-trend" class="signal-lanes" role="img" aria-label="Twenty seconds of band power in decibels relative to rest"></canvas>
+      </div>
+      <div class="signal-card"><h3>Focus trend (experimental)</h3>
+        <p><strong id="slow-fast-value">—</strong> &nbsp; (theta + alpha) / (beta + gamma)</p>
+        <p id="slow-fast-note" class="report-caption">Connect the Muse to see the ratio.</p>
+        <small class="report-caption">At 2×, theta and alpha together have twice the power of beta and gamma. Use the trend to explore passages where you felt focused. Jaw tension can also shift the ratio.</small>
+      </div>
+      <div class="signal-card"><h3>EEG engagement index</h3>
+        <p><strong id="engagement-value">—</strong> &nbsp; beta / (theta + alpha)</p>
+        <small class="report-caption">Higher values mean more beta power relative to theta and alpha in the last usable two seconds.</small>
+      </div>
+      <p>Each meter shows the requested finger bend. During a timed session, two clean electrodes can keep the fingers moving through a head tilt. Keep this tab visible for movement.</p>
+      <div id="band-rows"></div>
+    </div>
+    <div id="gestures-controls" hidden>
+      <h2>Muse gesture control</h2>
+      <p>Connect and rest your eyes and jaw for a few seconds. Try each gesture in preview and watch the last detection before enabling the hand.</p>
+      <div class="signal-card">
+        <p><strong>One firm blink</strong> opens the index and middle fingers for a peace sign.</p>
+        <p><strong>Two firm blinks</strong> about a third of a second apart sweep the wrist left, right, then back to center.</p>
+        <p><strong>Clench and release</strong> your jaw gently for about one second to close the five fingers.</p>
+      </div>
+      <div class="controls"><button id="gestures-preview" type="button">Preview gestures</button>
+        <button id="gestures-calibrate" type="button" disabled>Calibrate my gestures</button>
+        <button id="gestures-arm" type="button" class="start" disabled>Enable gesture movement</button></div>
+      <div id="gesture-training" class="signal-card" hidden>
+        <p id="gesture-round" class="report-caption"></p>
+        <h2 id="gesture-prompt" role="status"></h2>
+      </div>
+      <p id="gesture-detection" role="status">Waiting for gesture preview.</p>
+      <p id="gesture-output" role="status"></p>
+      <div id="gesture-signal" class="signal-card" hidden><h3>Live electrode waves</h3>
+        <canvas id="gesture-plot" width="900" height="160" role="img" aria-label="Live electrode waves during gesture detection"></canvas>
+        <small id="gesture-scale" class="report-caption"></small></div>
+      <p class="report-caption">Detection uses eye and muscle signals picked up by the electrodes. The detector waits briefly after a blink for a possible second blink. Keep the wrist and fingers clear before enabling movement.</p>
+    </div>
+    <div id="demo-controls" hidden>
+      <h2>Synthetic EEG feature demo</h2>
+      <p class="warning">Illustrative data only: not a Muse recording, medical data, or validated intent decoding.
+        Blink and muscle artifacts are mapped arbitrarily to fingers. No headset connection is used.</p>
+      <div class="controls">
+        <button id="demo-preview" type="button" disabled>Preview 10 seconds</button>
+        <button id="demo-run" class="start" type="button" disabled>Play 10 seconds on hand</button>
+        <a href="/sample_muse_demo.csv" download>Download sample CSV</a>
+      </div>
+      <p id="demo-help" role="status">Loading sample...</p>
+      <div class="controls">
+        <label for="demo-scrub">Time</label>
+        <input id="demo-scrub" type="range" min="0" max="10" step="0.05" value="0">
+        <output id="demo-clock" for="demo-scrub">0.00 / 10 s</output>
+      </div>
+      <div id="demo-legend"></div>
+      <div class="demo-plots">
+        <h3>Synthetic artifact features · normalized 0–1</h3>
+        <canvas id="demo-raw" class="demo-chart" role="img" aria-label="Five synthetic artifact feature traces over ten seconds"></canvas>
+        <h3>Trailing five-second moving averages · normalized 0–1</h3>
+        <canvas id="demo-average" class="demo-chart" role="img" aria-label="Five causal moving average traces with a five second window"></canvas>
+        <h3>Mapped finger targets · bend %</h3>
+        <canvas id="demo-target" class="demo-chart" role="img" aria-label="Five mapped finger bend target traces from fifteen to sixty five percent"></canvas>
+      </div>
+      <div id="demo-values"></div>
+      <p>20 feature samples/second; 100-sample trailing window, with 5 seconds of warm-up.
+        Targets are limited to 15–65% bend and retain the existing servo speed limits.
+        The lines show requested targets, not measured finger positions. Completion stops new targets, not servo power.</p>
+    </div>
+    <div id="session-controls" hidden>
+      <h2>Recorded CSV · session 4</h2>
+      <div class="controls">
+        <label>Simulation mapping <select id="session-mapping"><option value="amplified">Amplified simulation</option><option value="conservative">Conservative targets</option></select></label>
+        <label>Simulation gain <input id="session-gain" type="range" min="0.5" max="2" step="0.1" value="1"><output id="session-gain-value">1.0×</output></label>
+      </div>
+      <p id="session-map-note"></p>
+      <p id="session-limits" class="warning">Checking verified finger travel limits...</p>
+      <p>Replay your recording at its original timing. This file contains EEG band powers, with no finger positions or intended-movement labels. The band-to-finger mapping below is an arbitrary demonstration.</p>
+      <div class="controls">
+        <button id="session-preview" type="button" disabled>Simulate recording · no motors</button>
+        <button id="session-run" class="start" type="button" disabled>Play recording on hand</button>
+      </div>
+      <p id="session-help" role="status">Loading recording...</p>
+      <div class="controls">
+        <label for="session-scrub">Recording time</label>
+        <input id="session-scrub" type="range" min="0" max="59.311" step="0.05" value="0">
+        <output id="session-clock" for="session-scrub">0.00 / 59.31 s</output>
+      </div>
+      <p id="session-quality" role="status">Checking sample quality...</p>
+      <h3>Recorded wave bands</h3>
+      <p id="session-band-legend" class="report-caption"></p>
+      <canvas id="session-bands" class="demo-chart" role="img" aria-label="Relative power of five recorded EEG bands over time"></canvas>
+      <div class="session-layout">
+        <div>
+          <canvas id="session-hand" role="img" aria-label="Illustration of the five requested finger bends, not measured robot positions"></canvas>
+          <p>Target illustration only; actual fingers may lag. Scrubbing changes this preview only.</p>
+        </div>
+        <div id="session-values"></div>
+      </div>
+      <h3>Finger targets over the recording · bend %</h3>
+      <canvas id="session-target" class="demo-chart" role="img" aria-label="Five finger target traces with shaded intervals where poor recording quality holds the last target"></canvas>
+      <p>Delta → thumb, theta → index, alpha → middle, beta → ring, gamma → little.
+        The selected mapping controls this illustration. Amplification does not change physical playback.
+        Samples without five preceding clean seconds hold the target; the initial wait can exceed five seconds.
+        Shaded chart regions show these holds.</p>
+      <p class="warning">Simulation never opens the motor connection. Physical playback needs the clearance checkbox;
+        it also requires verified per-finger limits with inward margins, limits speed to at most 1×, and runs once.
+        No initial motor command is sent until recording quality passes (about 12.94 seconds in this file).
+        This preview cannot verify mechanical safety.</p>
+    </div>
+    <div id="movement-warning" hidden>
+      <p class="warning">Stop ends new targets, not servo power. The last move may finish (up to 1.2 seconds)
+        and fingers may keep holding. Switch off robot power if it jams. Loss of the browser connection disarms movement;
+        tracking loss also disarms copying.</p>
+    </div>
+    <div id="status" role="status" aria-live="polite">Connecting...</div>
+    <p id="last-stop" class="warning" hidden></p>
+    <div id="timed-progress" hidden>
+      <strong id="timed-clock"></strong>
+      <p id="timed-health"></p>
+      <button id="timed-end" type="button">End session and save report</button>
+    </div>
+    <section id="timed-report" hidden aria-labelledby="report-heading">
+      <div class="report-top"><div><h2 id="report-heading">Piano Session EEG Report</h2><small class="report-caption">Muse headset · Four-channel EEG · Pi Bluetooth</small></div>
+        <label>Session <select id="report-history"></select></label></div>
+      <p id="report-note" role="status"></p>
+      <div id="report-body" hidden>
+        <div class="report-kpis">
+          <div><span>Session duration</span><strong id="report-time"></strong></div>
+          <div><span>Usable EEG</span><strong id="report-coverage"></strong></div>
+          <div><span>Focus trend (experimental)</span><strong id="overview-ratio"></strong><small id="overview-ratio-note"></small></div>
+          <div><span>EEG engagement index</span><strong id="overview-engagement"></strong><small>Median · beta / (theta + alpha)</small></div>
+          <div><span>Largest band share</span><strong id="overview-band">—</strong></div>
+        </div>
+        <div class="eeg-layout">
+          <div class="report-card"><h3>EEG band activity over time</h3>
+            <canvas id="band-overview" role="img" aria-label="Five relative band-power traces over elapsed session time"></canvas>
+            <div id="band-legend"></div><small id="overview-note" class="report-caption"></small>
+          </div>
+          <div class="report-card"><h3>Average band power distribution</h3>
+            <div id="band-columns"></div><small class="report-caption">Mean share of power across usable two-second windows</small>
+          </div>
+        </div>
+        <div class="report-card"><h3>Session phases</h3><div id="phase-strip"></div>
+          <small class="report-caption">Four equal time sections. Select one to inspect its recorded passage.</small></div>
+        <div class="eeg-layout">
+          <div class="report-card"><h3>Muse EEG channel coverage</h3><div class="channel-layout">
+            <div class="electrode-map" aria-hidden="true"><span>TP9</span><span>AF7</span><span>AF8</span><span>TP10</span></div>
+            <dl id="channel-coverage"></dl></div><small class="report-caption">Share of session time each electrode contributed usable EEG</small></div>
+          <div class="report-card"><h3>Session insights</h3><ul id="session-insights"></ul></div>
+        </div>
+        <section class="sensor-section" id="performance" aria-labelledby="performance-heading">
+          <h3 id="performance-heading">Performance passages</h3>
+          <p id="performance-story" role="status"></p>
+          <div id="performance-data" hidden>
+            <h4>EEG engagement index</h4>
+            <div class="passage-trend" id="engagement-strip" role="img" aria-label="Median EEG engagement index by passage"></div>
+            <small id="engagement-scale"></small>
+            <h4>Focus trend (experimental)</h4>
+            <div class="passage-trend" id="focus-strip" role="img" aria-label="Slow-to-fast EEG ratio by passage"></div>
+            <small id="focus-scale"></small>
+            <div class="passage-nav"><label>Explore a passage <select id="passage-choice"></select></label></div>
+            <div class="passage-grid" id="passage-stats"></div>
+            <h4>Share of EEG power</h4><div class="band-share" id="passage-bands"></div>
+            <div class="band-key" id="passage-key"></div>
+            <details><summary>How to read these estimates</summary>
+              <p>The engagement ratio is beta / (theta + alpha). It is an experimental spectral measure. Attention, eye movements and muscle activity can all affect EEG. The headset alone cannot measure focus, musical intensity, tempo or loudness.</p>
+              <small id="performance-screen"></small>
+            </details>
+          </div>
+        </section>
+        <div class="report-card">
+          <h3>Recorded electrode waves</h3>
+          <label class="wave-seek">Inspect recording at <input id="report-seek" type="range" min="0" max="0" step="1" value="0"><output id="report-offset">0:00</output></label>
+          <canvas id="report-detail" class="signal-lanes" role="img" aria-label="Two seconds of recorded samples from all four electrodes"></canvas>
+          <small id="report-detail-note" class="report-caption"></small>
+        </div>
+        <div class="report-card">
+          <div class="wave-head"><h3>Full session overview</h3><label>Electrode
+            <select id="report-electrode"><option>TP9</option><option>AF7</option><option>AF8</option><option>TP10</option></select>
+          </label></div>
+          <canvas id="report-wave" aria-label="Recorded electrode amplitude range over time"></canvas>
+          <small id="report-wave-caption" class="report-caption"></small>
+        </div>
+        <div class="report-grid">
+          <div class="report-card"><h3>Signal quality</h3><div id="report-strip" class="quality-strip"></div><div id="report-quality"></div></div>
+          <div class="report-card"><h3>Band power relative to rest</h3><div id="report-power"></div><small class="report-caption">Mean change in dB during usable signal</small></div>
+          <div class="report-card" id="report-ratio-card" hidden><h3>Focus trend (experimental)</h3><strong id="report-ratio"></strong><p class="report-caption" id="report-ratio-note"></p></div>
+        </div>
+        <small class="report-caption">Interruptions <b id="report-stops"></b> · Bluetooth retries <b id="report-retries"></b></small><br>
+        <small id="report-counts" class="report-caption"></small>
+      </div>
+    </section>
+    <p id="error" class="warning" role="alert" hidden></p>
+    <p id="muse-status" role="status" aria-live="polite">Muse status: not connected.</p>
+    <p id="muse-last-issue" hidden></p>
+  </section>
+</main>
+<script src="/eeg_demo.js"></script>
+<script src="/session_mapping.js"></script>
+<script src="/session_playback.js"></script>
+<script src="/muse_report.js"></script>
+<script src="/muse_sensors.js"></script>
+<script>
+  const token = '__CONTROL_TOKEN__';
+  const client = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  const $ = id => document.getElementById(id);
+  let state = {mode:'preview', hand_detected:false, session_owned:false, copy_ready:false, revision:-1, message:'Connecting...'};
+  let busy = false;
+  let connected = false;
+  let ownsSession = false;
+  let speedEditing = false;
+  let sessionStartEpoch = 0;
+  let sessionStartsPending = 0;
+  let sessionConnectionUncertain = false;
+  const fingerNames = ['Thumb','Index','Middle','Ring','Little'];
+  const bandMeters = ['Delta · 1–4 Hz','Theta · 4–8 Hz','Alpha · 8–13 Hz','Beta · 13–30 Hz','Gamma · 30–45 Hz'].map((band,i) => {
+    const row = document.createElement('div'), label = document.createElement('span');
+    row.className = 'band-row';
+    label.textContent = fingerNames[i]+' · '+band;
+    const meter = document.createElement('meter'), value = document.createElement('output');
+    meter.min = 0; meter.max = 100; meter.value = 0;
+    meter.setAttribute('aria-label', label.textContent);
+    row.append(label,meter,value); $('band-rows').append(row);
+    return {meter,value};
+  });
+  const manualControls = fingerNames.map((name, index) => {
+    const card = document.createElement('div');
+    card.className = 'finger-control';
+    const title = document.createElement('h3');
+    title.textContent = name;
+    const label = document.createElement('label');
+    label.htmlFor = `bend-${index}`;
+    label.textContent = `${name} bend`;
+    const value = document.createElement('output');
+    value.id = `bend-value-${index}`;
+    value.htmlFor = `bend-${index}`;
+    value.value = '0%';
+    label.append(value);
+    const slider = document.createElement('input');
+    slider.id = `bend-${index}`;
+    slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.step = '1'; slider.value = '0';
+    const buttons = document.createElement('div');
+    buttons.className = 'controls';
+    const open = document.createElement('button'), curve = document.createElement('button');
+    open.type = curve.type = 'button';
+    open.textContent = 'Open'; curve.textContent = 'Curve';
+    open.setAttribute('aria-label', `Open ${name.toLowerCase()}`);
+    curve.setAttribute('aria-label', `Curve ${name.toLowerCase()}`);
+    const target = document.createElement('p');
+    const setBend = percent => {
+      slider.value = String(percent); value.value = `${percent}%`;
+      return act('finger', {finger:index, curl:percent / 100, revision:state.revision});
+    };
+    slider.addEventListener('input', () => {value.value = `${slider.value}%`;});
+    slider.addEventListener('change', () => setBend(Number(slider.value)));
+    open.addEventListener('click', () => setBend(0));
+    curve.addEventListener('click', () => setBend(100));
+    buttons.append(open, curve);
+    card.append(title, label, slider, buttons, target);
+    $('manual-fingers').append(card);
+    return {slider, open, curve, target};
+  });
+  const meters = fingerNames.map(name => {
+    const label = document.createElement('label');
+    label.style.display = 'block';
+    label.append(document.createTextNode(name));
+    const meter = document.createElement('meter');
+    meter.min = 0; meter.max = 100; meter.value = 0;
+    const value = document.createElement('span');
+    value.textContent = ' --';
+    label.append(meter, value); $('fingers').append(label);
+    return {meter, value};
+  });
+  const cueOrder = ['Rest', 'Blink', 'Jaw', 'Blink', 'Jaw', 'Rest', 'Jaw', 'Rest', 'Blink', 'Rest', 'Jaw', 'Blink'];
+  const prompts = {Rest:'Stay still', Blink:'Blink once', Jaw:'Gently tighten and release your jaw once'};
+  let trial = null;
+  $('muse-test').addEventListener('click', () => {
+    if (!ownsSession || state.muse?.physical || state.muse?.threshold == null) return;
+    trial = {index:0, phase:'pause', until:performance.now()+2500, results:[], revision:state.revision};
+    $('muse-cue').textContent = 'Get ready · relax your jaw';
+    $('muse-trials').textContent = '';
+    $('muse-cue').scrollIntoView({block:'center'});
+    render(state);
+  });
+  function updateGestureTest(muse) {
+    const canTest = connected && ownsSession && muse && !muse.physical && muse.threshold != null && !document.hidden;
+    if (trial && (!canTest || trial.revision !== state.revision || performance.now() > trial.until + 1800)) {
+      trial = null;
+      $('muse-cue').textContent = 'Test interrupted. Start again when preview is steady.';
+    }
+    if (trial?.phase === 'action') trial.peak = Math.max(trial.peak, muse.level);
+    if (trial && performance.now() >= trial.until) {
+      const name = cueOrder[trial.index];
+      if (trial.phase === 'pause') {
+        trial.start = muse.events;
+        trial.peak = 0;
+        trial.phase = 'action';
+        trial.until = performance.now()+2600;
+        $('muse-cue').textContent = `${trial.index+1}/${cueOrder.length} · ${prompts[name]}`;
+      } else {
+        trial.results.push({name, pulses:muse.events-trial.start, peak:trial.peak});
+        trial.index++;
+        if (trial.index === cueOrder.length) {
+          $('muse-trials').textContent = Object.keys(prompts).map(label => {
+            const windows = trial.results.filter(r => r.name === label);
+            const peaks = windows.map(r => r.peak).sort((a,b)=>a-b);
+            const median = (peaks[1]+peaks[2])/2;
+            return `${label}: ${windows.filter(r => r.pulses>0).length}/${windows.length} registered · median displayed peak ${median.toFixed(1)} counts`;
+          }).join(' · ');
+          $('muse-cue').textContent = 'Test complete';
+          trial = null;
+        } else {
+          $('muse-cue').textContent = 'Relax until the next cue';
+          trial.phase = 'pause';
+          trial.until = performance.now()+1500;
+        }
+      }
+    }
+    $('muse-test').disabled = !canTest || Boolean(trial);
+  }
+  function drawLiveTrace(muse, prefix = 'muse') {
+    const rows = muse.trace;
+    const canvas = $(prefix+'-plot');
+    const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!rows || rows.length < 2) {$(prefix+'-scale').textContent = 'Waiting for samples'; return;}
+    const names = muse.device.includes('Bluetooth') ? ['TP9','AF7','AF8','TP10'] : ['Ch 1','Ch 2','Ch 3','Ch 4'];
+    const colors = ['#78d5ff','#ffa683','#85e2b9','#d2a7ff'];
+    const centers = names.map((_,i) => rows.reduce((n,r) => n+r[i],0)/rows.length);
+    const range = Math.max(16,...rows.flatMap(r => r.map((v,i) => Math.abs(v-centers[i]))));
+    centers.forEach((center,i) => {
+      const y = (i+.5)*h/4;
+      ctx.strokeStyle='#30415b'; ctx.beginPath(); ctx.moveTo(48,y); ctx.lineTo(w,y); ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle=colors[i]; ctx.font='14px system-ui'; ctx.fillText(names[i],5,y+5);
+      ctx.beginPath();
+      rows.forEach((r,j) => {
+        const x = w-(w-48)*(rows.length-1-j)/255, py = y-(r[i]-center)*17/range;
+        if (j===0) ctx.moveTo(x,py); else ctx.lineTo(x,py);
+      });
+      ctx.stroke();
+    });
+    $(prefix+'-scale').textContent = `Last 2 seconds · each trace centered on its mean · ±${Math.ceil(range)} signal counts`;
+  }
+  function clockText(seconds) {
+    const n = Math.ceil(seconds);
+    return Math.floor(n/60) + ':' + String(n%60).padStart(2,'0');
+  }
+  function renderRecording() {
+    const run = state.timed, report = state.muse_report;
+    $('timed-progress').hidden = !run;
+    $('timed-setup').disabled = !connected || busy || !(state.mode === 'preview' ||
+      (state.mode === 'bands' && ownsSession && !state.muse?.physical && !run));
+    if (run) {
+      $('timed-form').hidden = true;
+      $('timed-clock').textContent = run.phase === 'checking' ? 'Checking connections'
+        : clockText(run.seconds-run.elapsed) + ' remaining of ' + clockText(run.seconds);
+      $('timed-health').textContent = [run.board_detail, state.muse?.connection_detail,
+        run.samples + ' samples per channel', run.movement_held ? 'Finger movement on hold' : ''].filter(Boolean).join(' · ');
+    }
+    $('timed-report').hidden = !report || Boolean(run);
+    $('report-jump').hidden = $('timed-report').hidden;
+    if (!report || run) return;
+    window.museReport?.update(report);
+  }
+  function render(next) {
+    // A heartbeat started before a click may arrive after that click's response.
+    // Never let an older session revision overwrite the current ownership/mode.
+    if (next.revision < state.revision) return;
+    state = next;
+    ownsSession = Boolean(state.session_owned) && state.mode !== 'preview';
+    renderRecording();
+    $('status').textContent = `${state.mode.toUpperCase()}: ${state.message}`;
+    $('last-stop').hidden = !state.last_stop;
+    $('last-stop').textContent = state.last_stop ? `Last stop: ${state.last_stop}` : '';
+    const speedAvailable = state.mode === 'preview' || (state.mode === 'bands' && ownsSession && !state.muse?.physical);
+    $('movement-speed').disabled = $('speed-reset').disabled = !connected || busy || !speedAvailable;
+    if (!speedEditing && !busy) {
+      const speed = state.speed ?? 1;
+      $('movement-speed').value = String(speed * 100);
+      $('speed-value').value = `${speed.toFixed(2)}x`;
+    }
+    $('speed-help').textContent = !speedAvailable
+      ? 'Stop movement before adjusting speed.'
+      : $('feature').value === 'bands'
+        ? 'Release the slider to apply. In wave mode, 2× doubles the maximum change in finger target and requests 75 ms motor steps after the first move. Optional pulse control scales motor speed.'
+        : 'Release to apply. First moves take 1.2 seconds. Recorded CSV and gesture movement are capped at 1×.';
+    $('track').disabled = !connected || busy || ['copy', 'manual', 'demo', 'session', 'muse','bands'].includes(state.mode);
+    const muse = state.mode === 'muse' ? state.muse : null;
+    const bands = state.muse?.bands;
+    const gesture = state.mode === 'gestures' ? state.muse?.gesture : null;
+    $('gesture-signal').hidden = !gesture;
+    if (gesture && $('feature').value === 'gestures') drawLiveTrace(state.muse,'gesture');
+    $('gestures-preview').disabled = !connected || busy || state.mode !== 'preview';
+    $('gestures-arm').disabled = !connected || busy || !ownsSession || !gesture || !state.muse?.ready || state.muse.physical || !$('clear').checked;
+    const gestureNames = {single:'Single blink → peace sign', double:'Double blink → wrist sweep', clench:'Jaw clench → close hand'};
+    const training = gesture?.training;
+    $('gestures-calibrate').disabled = !connected || busy || !ownsSession || !gesture || state.muse.physical ||
+      state.muse.connection_status !== 'connected' || Boolean(training?.active);
+    $('gesture-training').hidden = !training;
+    if (training) {
+      const prompts = {pause:'Relax until the next cue',rest:'Stay still',single:'Blink once',double:'Blink twice',
+        clench:'Clench gently for one second, then release',fitting:'Checking your examples…'};
+      $('gesture-round').textContent = training.active ? 'Calibration · '+training.number+' of '+training.total : 'Calibration result';
+      $('gesture-prompt').textContent = training.active ? prompts[training.cue] : training.summary;
+    }
+    $('gestures-arm').textContent = gesture && state.muse.physical ? 'Gesture movement enabled' : 'Enable gesture movement';
+    $('gesture-output').textContent = !gesture ? '' : state.muse.physical
+      ? (gesture.held ? 'Holding during signal recovery. A fresh gesture will move the hand once contact returns.'
+        : gesture.sent ? 'Last command to the hand · '+gestureNames[gesture.sent]+' · Servo commands sent: '+gesture.writes
+        : 'Movement enabled. Waiting for a new gesture to send the first hand command.')
+      : ownsSession ? 'Preview only. Tick the clearance box and select Enable gesture movement to move the hand.'
+      : 'Another tab owns this preview. Enable movement in that tab.';
+    $('gesture-detection').textContent = !gesture ? 'Waiting for gesture preview.'
+      : state.muse.connection_status !== 'connected' ? state.muse.connection_detail
+      : !gesture.calibrated ? 'Measuring your resting signal. Relax your face.'
+      : (state.muse.physical ? 'Movement enabled' : 'Preview only') + ' · ' +
+        (gesture.last ? 'Last detection ('+gesture.count+'): '+gestureNames[gesture.last] : 'Ready for your first gesture.');
+    window.museWaves?.live(connected && state.mode === 'bands' ? state.muse : null, $('feature').value === 'bands');
+    $('bands-preview').disabled = !connected || busy || state.mode !== 'preview';
+    $('bands-arm').disabled = !connected || busy || !(ownsSession || (state.timed && state.owner_available))
+      || (state.timed && (state.timed.phase !== 'recording' || !state.timed.board_ok)) || !bands?.drive || !state.muse.ready || state.muse.physical || !$('clear').checked;
+    bandMeters.forEach(({meter,value},i) => {
+      if (!bands?.drive) {meter.value=0; value.textContent='—'; return;}
+      const db = bands.change_db[i], percent = Math.round(100*bands.drive[i]);
+      meter.value = percent;
+      value.textContent = `${db>0?'+':''}${db.toFixed(1)} dB · ${percent}%`;
+    });
+    updateGestureTest(muse);
+    $('muse-visual').hidden = !muse;
+    if (muse) drawLiveTrace(muse);
+    $('muse-preview').disabled = !connected || busy || state.mode !== 'preview';
+    $('muse-preview').textContent = muse ? 'Muse preview running' : '1. Connect & preview Muse';
+    $('muse-input').disabled = busy || state.mode !== 'preview';
+    $('muse-finger').disabled = Boolean(muse?.physical);
+    $('muse-arm').disabled = !connected || busy || !ownsSession || !muse?.ready || muse.physical || Boolean(trial) || !$('clear').checked;
+    $('muse-readings').textContent = muse
+      ? `${muse.device} · Pulses: ${muse.events} · Signal: ${muse.level} · Threshold: ${muse.threshold?.toFixed(1) ?? 'measuring rest'} · Channels 1–4: ${muse.channels.join(' / ')} (signal counts)`
+      : 'Waiting for preview.';
+    const liveInput = state.muse;
+    const connectionText = liveInput?.connection_detail || state.muse_connection?.detail || 'Choose an input to connect.';
+    $('muse-status').textContent = liveInput
+      ? `${connectionText} · Samples per channel ${liveInput.samples} · Packet gaps ${liveInput.packet_gaps} · Bluetooth retries ${liveInput.retries}`
+      : connectionText;
+    $('muse-last-issue').hidden = !liveInput?.last_issue || liveInput.last_issue === connectionText;
+    $('muse-last-issue').textContent = liveInput?.last_issue ? `Last interruption · ${liveInput.last_issue}` : '';
+    $('demo-preview').disabled = !connected || busy || state.mode !== 'preview';
+    $('demo-run').disabled = $('demo-preview').disabled || !$('clear').checked;
+    window.eegDemo?.update(state, connected, busy, $('clear').checked);
+    window.sessionPlayback?.update(state, connected, busy || sessionStartsPending > 0, $('clear').checked);
+    let manualReason = '';
+    if (!connected) manualReason = 'Not connected. Start the Python app and refresh this page.';
+    else if (busy) manualReason = 'Waiting for the control request to finish...';
+    else if (state.mode === 'manual' && !ownsSession) manualReason = 'Another tab owns manual control. Stop movement first.';
+    else if (state.mode !== 'preview' && state.mode !== 'manual') manualReason = 'Stop tracking or copying before enabling manual control.';
+    else if (!$('clear').checked) manualReason = 'Tick the clearance checkbox above to enable manual movement.';
+    $('manual').disabled = Boolean(manualReason) || state.mode !== 'preview';
+    $('open-all').disabled = $('curve-all').disabled = Boolean(manualReason) || state.mode !== 'manual';
+    $('manual-help').textContent = manualReason || (state.mode === 'manual'
+      ? 'Manual control active. Choose a finger button or release a bend slider.'
+      : 'Ready: enable manual control. Enabling alone does not move any fingers.');
+    manualControls.forEach(({slider, open, curve, target}, i) => {
+      slider.disabled = open.disabled = curve.disabled = Boolean(manualReason) || state.mode !== 'manual';
+      const curl = state.manual_curls?.[i];
+      target.textContent = curl == null ? 'Target: not set (unchanged)' : `Target: ${Math.round(curl * 100)}% curled`;
+    });
+    let reason = '';
+    if (!connected) reason = 'Not connected. Start the Python app and refresh this page.';
+    else if (busy) reason = 'Waiting for the control request to finish...';
+    else if (state.mode === 'copy') reason = 'Copying is active. Use Stop movement to stop sending targets.';
+    else if (state.mode !== 'track') reason = 'Click 1. Preview tracking first.';
+    else if (!ownsSession) reason = 'Another tab owns tracking. Click Stop movement, then Preview tracking in this tab.';
+    else if (!$('clear').checked) reason = 'Tick the Enable movement clearance checkbox above to unlock copying.';
+    else if (!state.hand_detected) reason = 'Show exactly one hand clearly to the camera.';
+    else if (!state.copy_ready) reason = 'Hold your hand steady until tracking is stable.';
+    $('copy').disabled = Boolean(reason);
+    $('copy').title = reason || 'Start moving the robot fingers to match your hand.';
+    $('copy-help').textContent = reason || 'Ready: click 2. Start copying to move the robot fingers.';
+    $('copy-help').className = reason ? '' : 'ready';
+    meters.forEach(({meter, value}, i) => {
+      const percent = state.curls ? Math.round(state.curls[i] * 100) : null;
+      meter.value = percent ?? 0;
+      value.textContent = percent === null ? ' --' : ` ${percent}% curled`;
+    });
+  }
+  function showError(message) {
+    $('error').textContent = message;
+    $('error').hidden = !message;
+  }
+  async function request(action, keepalive = false, stopReason = 'user', details = {}) {
+    const response = await fetch('/api/control', {
+      method:'POST', headers:{'Content-Type':'application/json', 'X-Control-Token':token},
+      body:JSON.stringify({action, client,  confirmed:$('clear').checked, stop_reason:stopReason, ...details}),
+      cache:'no-store', keepalive, signal:AbortSignal.timeout(2500)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Control request failed.');
+    return data;
+  }
+  async function act(action, details = {}) {
+    const museStart = ['muse_preview', 'muse_ble_preview', 'muse_arm'].includes(action);
+    const bandStart = ['bands_preview','bands_arm','timed_start'].includes(action);
+    const gestureStart = ['gestures_preview','gestures_arm'].includes(action);
+    const startsSession = gestureStart || museStart || bandStart || action === 'session_preview' || action === 'session_run';
+    const feature = gestureStart ? 'gestures' : bandStart ? 'bands' : museStart ? 'muse' : 'session';
+    const physical = action === 'gestures_arm' || action === 'bands_arm' || action === 'muse_arm' || action === 'session_run';
+    if (startsSession && (sessionStartsPending > 0 || sessionConnectionUncertain)) return;
+    if (action === 'stop') {
+      sessionStartEpoch++;
+      if (sessionStartsPending > 0 || ['session','muse','bands','gestures'].includes(state.mode)) sessionConnectionUncertain = true;
+    }
+    const startEpoch = sessionStartEpoch;
+    if (startsSession) {
+      if ($('feature').value !== feature || document.hidden || (physical && !$('clear').checked)) return;
+      details = {...details, revision:state.revision};
+      sessionStartsPending++;
+    }
+    busy = true; render(state); showError('');
+    try {
+      const next = await request(action, false, 'user', details);
+      connected = true;
+      if (startsSession && (startEpoch !== sessionStartEpoch ||
+          $('feature').value !== feature || document.hidden || (physical && !$('clear').checked))) {
+        // A start may finish after Stop, mode change, loss of clearance or page hide.
+        // Never display/renew it; send a fresh stop even if the earlier stop won.
+        render(await request(next.timed ? 'timed_detach' : 'stop', true, document.hidden ? 'hidden' : 'user'));
+        sessionConnectionUncertain = false;
+        return;
+      }
+      if (action === 'stop') {
+        $('clear').checked = false;
+        sessionConnectionUncertain = false;
+      }
+      render(next);
+    } catch (error) {
+      if (startsSession) {
+        // A failed response does not prove the server rejected the start.
+        // Suspend heartbeats until a stop is acknowledged, rather than renew it unseen.
+        sessionConnectionUncertain = true;
+        try {
+          render(await request(action === 'timed_start' || state.timed ? 'timed_detach' : 'stop', true, 'user'));
+          sessionConnectionUncertain = false;
+        } catch (_) {
+          connected = false;
+        }
+      }
+      if (sessionConnectionUncertain) {
+        showError('Control state is uncertain. Retrying Stop. Check the Pi connection.');
+      } else if (!startsSession || startEpoch === sessionStartEpoch) showError(error.message);
+    } finally {
+      if (startsSession) sessionStartsPending--;
+      busy = false; render(state);
+    }
+  }
+  $('track').addEventListener('click', () => act('track'));
+  $('copy').addEventListener('click', () => act('copy'));
+  $('manual').addEventListener('click', () => act('manual'));
+  $('movement-speed').addEventListener('input', () => {
+    speedEditing = true;
+    $('speed-value').value = `${(Number($('movement-speed').value) / 100).toFixed(2)}x`;
+  });
+  $('movement-speed').addEventListener('change', () => {
+    const speed = Number($('movement-speed').value) / 100;
+    speedEditing = false;
+    return act('speed', {speed, revision:state.revision});
+  });
+  $('speed-reset').addEventListener('click', () => {
+    speedEditing = false;
+    return act('speed', {speed:1, revision:state.revision});
+  });
+  $('demo-preview').addEventListener('click', () => act('demo_preview'));
+  $('demo-run').addEventListener('click', () => act('demo_run'));
+  $('session-preview').addEventListener('click', () => act('session_preview'));
+  $('session-run').addEventListener('click', () => act('session_run'));
+  $('muse-preview').addEventListener('click', () => act($('muse-input').value === 'ble' ? 'muse_ble_preview' : 'muse_preview'));
+  $('bands-preview').addEventListener('click', () => act('bands_preview'));
+  $('gestures-preview').addEventListener('click', () => act('gestures_preview'));
+  $('gestures-calibrate').addEventListener('click', async () => {
+    await act('gestures_calibrate',{revision:state.revision});
+    if (!$('gesture-training').hidden) $('gesture-training').scrollIntoView({block:'center'});
+  });
+  $('gestures-arm').addEventListener('click', () => act('gestures_arm'));
+  $('timed-setup').addEventListener('click', () => {
+    $('timed-form').hidden = false;
+    $('timed-minutes').focus();
+  });
+  $('timed-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('timed-form').reportValidity()) act('timed_start', {duration:Number($('timed-minutes').value)*60});
+  });
+  $('timed-end').addEventListener('click', () => act('stop'));
+  $('bands-arm').addEventListener('click', () => act('bands_arm', {turn_control:$('gyro-link').checked,pulse_control:$('pulse-link').checked}));
+  $('muse-arm').addEventListener('click', () => {
+    const value = $('muse-finger').value;
+    return act('muse_arm', {finger:value === 'all' ? value : Number(value)});
+  });
+  function setAll(percent) {
+    manualControls.forEach(({slider}, i) => {
+      slider.value = String(percent);
+      $(`bend-value-${i}`).value = `${percent}%`;
+    });
+    return act('finger', {finger:'all', curl:percent / 100, revision:state.revision});
+  }
+  $('open-all').addEventListener('click', () => setAll(0));
+  $('curve-all').addEventListener('click', () => setAll(100));
+  $('stop').addEventListener('click', () => act('stop'));
+  $('clear').addEventListener('change', () => {
+    if (state.timed && !$('clear').checked) {
+      sessionStartEpoch++;
+      if (ownsSession || sessionStartsPending) act('timed_detach');
+      render(state);
+      return;
+    }
+    if (!$('clear').checked) {
+      sessionStartEpoch++;
+      if (sessionStartsPending > 0) act('stop');
+    }
+    if (!$('clear').checked && (['copy', 'manual'].includes(state.mode) ||
+      (state.mode === 'demo' && state.demo_physical) ||
+      (state.mode === 'session' && state.session_physical) || state.muse?.physical) && ownsSession) act('stop');
+    render(state);
+  });
+  function showSelectedMode() {
+    $('hand-controls').hidden = $('feature').value !== 'hand';
+    $('manual-controls').hidden = $('feature').value !== 'manual';
+    $('demo-controls').hidden = $('feature').value !== 'demo';
+    $('session-controls').hidden = $('feature').value !== 'session';
+    $('muse-controls').hidden = $('feature').value !== 'muse';
+    $('bands-controls').hidden = $('feature').value !== 'bands';
+    $('gestures-controls').hidden = $('feature').value !== 'gestures';
+    if ($('feature').value === 'demo') window.eegDemo?.load();
+    if ($('feature').value === 'session') window.sessionPlayback?.load();
+    $('movement-confirmation').hidden = $('movement-warning').hidden = $('feature').value === 'preview';
+  }
+  $('feature').addEventListener('change', () => {
+    showSelectedMode();
+    if (state.timed) {
+      sessionStartEpoch++;
+      if (ownsSession && $('feature').value !== 'bands') act('timed_detach');
+    } else if (ownsSession || sessionStartsPending || sessionConnectionUncertain) act('stop');
+    else render(state);
+  });
+  async function poll() {
+    try {
+      // Heartbeats must continue even while a start/stop request is pending.
+      if (!document.hidden) {
+        const stopping = sessionConnectionUncertain;
+        const next = await request(stopping ? (state.timed ? 'timed_detach' : 'stop') : 'heartbeat');
+        if (stopping) {
+          sessionConnectionUncertain = false;
+          $('clear').checked = false;
+        }
+        if (!connected) showError('');
+        connected = true;
+        render(next);
+      }
+    } catch (error) {
+      showError('Connection lost. Movement will disarm automatically; check the Pi terminal.');
+      connected = false;
+      render(state);
+    } finally {setTimeout(poll, 500);}
+  }
+  function leave(reason) {
+    sessionStartEpoch++;
+    if (ownsSession || sessionStartsPending > 0) {
+      if (sessionStartsPending > 0 || ['session','muse','bands','gestures'].includes(state.mode)) sessionConnectionUncertain = true;
+      ownsSession = false;
+      request('stop', true, reason).then(next => {
+        sessionConnectionUncertain = false;
+        render(next);
+      }).catch(() => {});
+    }
+  }
+  document.addEventListener('visibilitychange', () => {if (document.hidden) leave('hidden');});
+  window.addEventListener('pagehide', () => leave('closed'));
+  showSelectedMode();
+  render(state);
+  poll();
+</script>
+</body>
+</html>
